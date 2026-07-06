@@ -1,5 +1,5 @@
 {
-  "name": "claude-from-scratch",
+  "name": "ollama-from-scratch",
   "version": "0.1.0",
   "description": "Build an AI coding agent from scratch — learning context engineering step by step",
   "type": "module",
@@ -13,16 +13,14 @@
   "keywords": [
     "context-engineering",
     "ai-agent",
-    "claude",
+    "ollama",
     "coding-agent",
-    "anthropic",
+    "local-llm",
     "llm"
   ],
   "author": "Pritam Kudale, Raj Dandekar, Rajat Dandekar, Sreedath Panat",
   "license": "MIT",
-  "dependencies": {
-    "@anthropic-ai/sdk": "^0.39.0"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@types/node": "^22.0.0",
     "tsx": "^4.19.0",

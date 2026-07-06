@@ -4,7 +4,7 @@ node_modules/
 # Build output
 dist/
 
-# Environment variables (contains API key — never commit)
+# Environment variables (local machine settings)
 .env
 
 # OS files

@@ -1,31 +1,95 @@
 /**
- * Claude Code from Scratch — Chapter 1: The Context Engineering Manifesto
+ * Ollama Code from Scratch - Chapter 1: The Context Engineering Manifesto
  *
- * Our first API call to the Anthropic Messages API.
+ * Our first local API call to Ollama's chat endpoint.
  * This is the simplest possible context: a brief system prompt
  * and a single user message. Everything else in this book builds
  * upon this foundation.
  *
  * Usage:
- *   npx tsx src/index.ts
+ *   npm start
  *
  * Prerequisites:
- *   - ANTHROPIC_API_KEY set in environment or .env file
+ *   - Ollama installed and running locally
+ *   - A local model pulled, for example: ollama pull llama3.2
  *   - npm install completed
  */
 
-// Must be the first import — silences Node's DEP0040 punycode warning
-// before @anthropic-ai/sdk's transitive dependencies are loaded.
-import "./silence.js";
-import Anthropic from "@anthropic-ai/sdk";
+import { config } from "./config.js";
 
-// Initialize the Anthropic client.
-// The SDK automatically reads ANTHROPIC_API_KEY from the environment.
-const client = new Anthropic();
+type OllamaRole = "system" | "user" | "assistant";
+
+type OllamaChatMessage = {
+  role: OllamaRole;
+  content: string;
+};
+
+type OllamaChatRequest = {
+  model: string;
+  messages: OllamaChatMessage[];
+  stream: false;
+  options: {
+    num_predict: number;
+  };
+};
+
+type OllamaChatResponse = {
+  model: string;
+  created_at?: string;
+  message?: {
+    role: "assistant";
+    content: string;
+  };
+  done?: boolean;
+  done_reason?: string;
+  total_duration?: number;
+  load_duration?: number;
+  prompt_eval_count?: number;
+  eval_count?: number;
+};
+
+async function createChatCompletion(
+  messages: OllamaChatMessage[]
+): Promise<OllamaChatResponse> {
+  const request: OllamaChatRequest = {
+    model: config.model,
+    messages,
+    stream: false,
+    options: {
+      num_predict: config.maxTokens,
+    },
+  };
+
+  const response = await fetch(`${config.ollama.baseURL}/api/chat`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(request),
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.text();
+    throw new Error(
+      `Ollama API request failed (${response.status} ${response.statusText}): ${errorBody}`
+    );
+  }
+
+  return (await response.json()) as OllamaChatResponse;
+}
+
+function formatCount(value: number | undefined): string {
+  return value === undefined ? "n/a" : value.toLocaleString();
+}
+
+function formatDuration(nanoseconds: number | undefined): string {
+  if (nanoseconds === undefined) return "n/a";
+  return `${(nanoseconds / 1_000_000_000).toFixed(2)}s`;
+}
 
 async function main(): Promise<void> {
   console.log("=".repeat(60));
-  console.log("  Claude Code from Scratch — Chapter 1");
+  console.log("  Ollama Code from Scratch - Chapter 1");
   console.log("  The Context Engineering Manifesto");
   console.log("=".repeat(60));
   console.log();
@@ -33,124 +97,117 @@ async function main(): Promise<void> {
   // -----------------------------------------------------------------
   // THE API CALL
   //
-  // This is the fundamental operation. Every interaction with Claude
-  // goes through client.messages.create(). The parameters define the
-  // CONTEXT that the model receives:
+  // This is the fundamental operation. Every interaction with Ollama
+  // goes through the local /api/chat endpoint. The parameters define
+  // the CONTEXT that the model receives:
   //
-  //   model      → which Claude model to use
-  //   max_tokens → maximum output tokens the model can generate
-  //   system     → the system prompt (model's identity and rules)
-  //   messages   → the conversation history (user and assistant turns)
+  //   model       -> which local Ollama model to use
+  //   num_predict -> maximum output tokens the model can generate
+  //   messages    -> system instructions and conversation history
   //
   // In later chapters, we will add:
-  //   tools      → tool definitions (Ch 5)
-  //   stream     → streaming responses (Ch 17)
-  //   metadata   → request metadata
+  //   tools      -> tool definitions (Ch 5)
+  //   stream     -> streaming responses (Ch 17)
+  //   metadata   -> request metadata
   // -----------------------------------------------------------------
 
-  console.log("Making our first API call...\n");
+  console.log("Making our first local Ollama API call...\n");
 
-  const message = await client.messages.create({
-    model: "claude-sonnet-4-20250514",
-    max_tokens: 1024,
-
-    // The system prompt: the model's identity and behavioral rules.
-    // Right now, a single sentence. By Chapter 3, this will be a
-    // carefully designed document of thousands of tokens.
-    system: "You are a helpful coding assistant.",
-
-    // The conversation history: an array of message objects.
-    // Right now, a single user message. By Chapter 4, we will
-    // manage a growing history across multiple turns.
-    messages: [
-      {
-        role: "user",
-        content: "What is context engineering? Answer in 2-3 sentences.",
-      },
-    ],
-  });
+  const message = await createChatCompletion([
+    {
+      role: "system",
+      content: "You are a helpful coding assistant.",
+    },
+    {
+      role: "user",
+      content: "What is context engineering? Answer in 2-3 sentences.",
+    },
+  ]);
 
   // -----------------------------------------------------------------
   // RESPONSE PROCESSING
   //
-  // The response's `content` is an array of content blocks.
-  // Each block has a `type`:
-  //   - "text"     → a text response from the model
-  //   - "tool_use" → a tool call request (we'll add this in Ch 5)
-  //
-  // For now, we only expect text blocks.
+  // Ollama returns the assistant reply at response.message.content
+  // when stream is false. Later, streaming mode will return one chunk
+  // at a time from the same endpoint.
   // -----------------------------------------------------------------
 
-  const textBlock = message.content.find((block) => block.type === "text");
+  const assistantText = message.message?.content.trim();
 
-  if (textBlock && textBlock.type === "text") {
+  if (assistantText) {
     console.log("Response:");
     console.log("-".repeat(60));
-    console.log(textBlock.text);
+    console.log(assistantText);
     console.log("-".repeat(60));
   }
 
   // -----------------------------------------------------------------
   // TOKEN USAGE
   //
-  // Every API call reports token usage. Understanding these numbers
-  // is essential to context engineering:
-  //
-  //   input_tokens  → tokens sent TO the model (system + messages)
-  //   output_tokens → tokens generated BY the model
-  //
-  // Cost = (input_tokens × input_price) + (output_tokens × output_price)
-  //
-  // In Chapter 10, we'll build a token budget tracker.
-  // In Chapter 13, we'll optimize costs with prompt caching.
+  // Ollama reports local prompt and generation evaluation counts.
+  // These are useful for understanding context size even though this
+  // local setup has no per-token API billing.
   // -----------------------------------------------------------------
+
+  const inputTokens = message.prompt_eval_count;
+  const outputTokens = message.eval_count;
+  const totalTokens =
+    inputTokens === undefined || outputTokens === undefined
+      ? undefined
+      : inputTokens + outputTokens;
 
   console.log();
   console.log("Token Usage:");
-  console.log(`  Input tokens:  ${message.usage.input_tokens}`);
-  console.log(`  Output tokens: ${message.usage.output_tokens}`);
-  console.log(
-    `  Total tokens:  ${message.usage.input_tokens + message.usage.output_tokens}`
-  );
+  console.log(`  Input tokens:  ${formatCount(inputTokens)}`);
+  console.log(`  Output tokens: ${formatCount(outputTokens)}`);
+  console.log(`  Total tokens:  ${formatCount(totalTokens)}`);
   console.log();
   console.log("Response Metadata:");
-  console.log(`  Model:         ${message.model}`);
-  console.log(`  Stop reason:   ${message.stop_reason}`);
-  console.log(`  Response ID:   ${message.id}`);
+  console.log(`  Model:         ${message.model || config.model}`);
+  console.log(`  Stop reason:   ${message.done_reason ?? "done"}`);
+  console.log(`  Endpoint:      ${config.ollama.baseURL}`);
+  console.log(`  Total time:    ${formatDuration(message.total_duration)}`);
 
   // -----------------------------------------------------------------
   // WHAT'S NOT HERE YET
   //
   // This is the simplest possible context. Here's what we'll add:
   //
-  //   Ch 2  → Token counting and an interactive CLI
-  //   Ch 3  → A real system prompt with environment detection
-  //   Ch 4  → Multi-turn conversation history management
-  //   Ch 5  → Tool definitions (Read, Write, Edit, Bash, Grep...)
-  //   Ch 6  → The agent loop (think → act → observe → repeat)
-  //   Ch 10 → Context compression for long sessions
-  //   Ch 11 → Persistent memory (CLAUDE.md, auto-memory)
-  //   Ch 12 → Dynamic context assembly pipeline
-  //   Ch 13 → Prompt caching and cost optimization
-  //   Ch 16 → Permission system and safety checks
-  //   Ch 17 → Streaming for real-time output
+  //   Ch 2  -> Token counting and an interactive CLI
+  //   Ch 3  -> A real system prompt with environment detection
+  //   Ch 4  -> Multi-turn conversation history management
+  //   Ch 5  -> Tool definitions (Read, Write, Edit, Bash, Grep...)
+  //   Ch 6  -> The agent loop (think -> act -> observe -> repeat)
+  //   Ch 10 -> Context compression for long sessions
+  //   Ch 11 -> Persistent memory (AGENT.md, auto-memory)
+  //   Ch 12 -> Dynamic context assembly pipeline
+  //   Ch 13 -> Local performance optimization
+  //   Ch 16 -> Permission system and safety checks
+  //   Ch 17 -> Streaming for real-time output
   // -----------------------------------------------------------------
 
   console.log();
   console.log("=".repeat(60));
-  console.log("  Chapter 1 complete. Next: Ch 2 — Tokens & Windows");
+  console.log("  Chapter 1 complete. Next: Ch 2 - Tokens & Windows");
   console.log("=".repeat(60));
 }
 
-main().catch((error: Error) => {
-  console.error("Error:", error.message);
+main().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
 
-  if (error.message.includes("API key")) {
-    console.error(
-      "\nHint: Make sure ANTHROPIC_API_KEY is set in your environment."
-    );
-    console.error("  export ANTHROPIC_API_KEY=sk-ant-your-key-here");
-    console.error("  Or create a .env file (see .env.example)");
+  console.error("Error:", message);
+
+  if (
+    message.includes("fetch failed") ||
+    message.includes("ECONNREFUSED") ||
+    message.includes("ECONNRESET")
+  ) {
+    console.error("\nHint: Make sure Ollama is installed and running.");
+    console.error("  ollama serve");
+    console.error(`  ollama pull ${config.model}`);
+  } else if (message.toLowerCase().includes("model")) {
+    console.error("\nHint: Make sure the configured model exists locally.");
+    console.error(`  ollama pull ${config.model}`);
   }
 
   process.exit(1);

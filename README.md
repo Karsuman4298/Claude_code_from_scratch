@@ -1,16 +1,14 @@
-# Claude Code from Scratch
+# Ollama Code from Scratch
 
-**Build an AI Coding Agent from Scratch — Learning Context Engineering Step by Step**
+**Build an AI Coding Agent from Scratch - Learning Context Engineering Step by Step with a free local Ollama model**
 
-This is the companion repository for the book *Context Engineering: Build an AI Coding Agent from Scratch* by Pritam Kudale, Dr. Raj Dandekar, Dr. Rajat Dandekar, and Dr. Sreedath Panat.
-
-Every chapter teaches a **context engineering** concept and immediately implements it in code. By the end, you'll have built a fully functional AI coding agent — and mastered the discipline behind every effective AI application.
+This is a local-Ollama adaptation of the *Context Engineering: Build an AI Coding Agent from Scratch* project. Every chapter teaches a **context engineering** concept and immediately implements it in code. By the end, you'll have built a functional AI coding agent while keeping model calls on your own machine.
 
 ---
 
 ## What is Context Engineering?
 
-> **Context engineering** is the art and science of designing, assembling, and managing every piece of information that flows into and around a large language model — encompassing system prompts, tools, memory, retrieval, conversation history, compression, and orchestration.
+> **Context engineering** is the art and science of designing, assembling, and managing every piece of information that flows into and around a large language model, including system prompts, tools, memory, retrieval, conversation history, compression, and orchestration.
 
 The prompt is one small part. Context engineering is the whole system.
 
@@ -32,7 +30,7 @@ The prompt is one small part. Context engineering is the whole system.
 | 10 | Context Window Management | `ch10-context-management` | Upcoming |
 | 11 | Memory Systems | `ch11-memory-systems` | Upcoming |
 | 12 | Dynamic Context Assembly | `ch12-dynamic-context` | Upcoming |
-| 13 | Prompt Caching and Optimization | `ch13-caching-optimization` | Upcoming |
+| 13 | Local Performance Optimization | `ch13-local-optimization` | Upcoming |
 | 14 | Sub-Agents and Orchestration | `ch14-sub-agents` | Upcoming |
 | 15 | Planning and Reasoning | `ch15-planning-reasoning` | Upcoming |
 | 16 | Permissions and Safety | `ch16-permissions-safety` | Upcoming |
@@ -48,44 +46,48 @@ The prompt is one small part. Context engineering is the whole system.
 
 ### Prerequisites
 
-- **Node.js 18+** — [Download](https://nodejs.org)
-- **An Anthropic API key** — [Get one here](https://console.anthropic.com)
-- **Git** — for following along with chapter tags
+- **Node.js 18+** - [Download](https://nodejs.org)
+- **Ollama** - [Download](https://ollama.com)
+- **A local model** - the default config uses `llama3.2`
+- **Git** - for following along with chapter tags
 
 ### Setup
 
 ```bash
-# Clone the repository
-git clone https://github.com/First-Principal-Labs/claude-code-from-scratch.git
-cd claude-code-from-scratch
-
 # Install dependencies
 npm install
 
-# Set your API key
+# Pull the default free local model
+ollama pull llama3.2
+
+# Start Ollama if it is not already running
+ollama serve
+
+# Optional: copy local settings and change the model or endpoint
 cp .env.example .env
-# Edit .env and add your ANTHROPIC_API_KEY
 
 # Run the current chapter
 npm start
 ```
 
-### Following a Specific Chapter
-
-Each chapter has a Git tag. To jump to any chapter:
+The project reads these optional `.env` values:
 
 ```bash
-# See all available tags
-git tag
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=llama3.2
+OLLAMA_MAX_TOKENS=1024
+```
 
-# Checkout a specific chapter
-git checkout ch01-manifesto
+For a coding-focused model, try:
 
-# Install dependencies for that chapter
-npm install
+```bash
+ollama pull qwen2.5-coder:7b
+```
 
-# Run it
-npm start
+Then set:
+
+```bash
+OLLAMA_MODEL=qwen2.5-coder:7b
 ```
 
 ---
@@ -93,16 +95,16 @@ npm start
 ## Chapter 1: The Context Engineering Manifesto
 
 **Concepts covered:**
-- What is context engineering? (Definition, scope, why it matters)
-- Context vs. Prompt — the critical distinction
-- The Context Engineering Stack (system prompts, tools, memory, retrieval, orchestration)
-- LLMs are stateless functions — context is everything
+- What is context engineering? Definition, scope, and why it matters
+- Context vs. prompt - the critical distinction
+- The Context Engineering Stack: system prompts, tools, memory, retrieval, orchestration
+- LLMs are stateless functions - context is everything
 - The five principles: explicit, finite, positional, fresh, quality > quantity
 
 **What we build:**
-- Project setup (TypeScript, Anthropic SDK)
-- First API call to the Claude Messages API
-- Token usage reporting
+- Project setup with TypeScript and a local Ollama API call
+- First request to Ollama's `/api/chat` endpoint
+- Local token/evaluation count reporting
 
 **Run it:**
 
@@ -110,56 +112,54 @@ npm start
 npm start
 ```
 
-**Expected output:**
+**Expected output shape:**
 
-```
+```text
 ============================================================
-  Claude Code from Scratch — Chapter 1
+  Ollama Code from Scratch - Chapter 1
   The Context Engineering Manifesto
 ============================================================
 
-Making our first API call...
+Making our first local Ollama API call...
 
 Response:
 ------------------------------------------------------------
 Context engineering is the practice of designing and managing the
-complete information environment that surrounds a large language model,
-going beyond simple prompt writing to encompass system prompts, tool
-definitions, memory systems, and retrieval pipelines. It recognizes
-that LLMs are stateless functions whose output quality is determined
-entirely by the context they receive, making the systematic assembly
-of that context the most important skill in AI application development.
+complete information environment that surrounds a large language model...
 ------------------------------------------------------------
 
 Token Usage:
-  Input tokens:  25
-  Output tokens: 78
-  Total tokens:  103
+  Input tokens:  33
+  Output tokens: 72
+  Total tokens:  105
 
 Response Metadata:
-  Model:         claude-sonnet-4-20250514
-  Stop reason:   end_turn
-  Response ID:   msg_...
+  Model:         llama3.2
+  Stop reason:   stop
+  Endpoint:      http://127.0.0.1:11434
+  Total time:    1.25s
 
 ============================================================
-  Chapter 1 complete. Next: Ch 2 — Tokens & Windows
+  Chapter 1 complete. Next: Ch 2 - Tokens & Windows
 ============================================================
 ```
+
+Exact wording, token counts, and timings vary by local model and hardware.
 
 ---
 
 ## Project Structure
 
-```
-claude-from-scratch/
+```text
+ollama-from-scratch/
 ├── src/
-│   ├── index.ts       # Entry point — first API call
-│   └── config.ts      # Configuration (model, max_tokens, pricing)
+│   ├── index.ts       # Entry point - first local Ollama API call
+│   └── config.ts      # Configuration for endpoint, model, and token limit
 ├── package.json
 ├── tsconfig.json
-├── .env.example       # API key placeholder
+├── .env.example       # Local Ollama settings
 ├── .gitignore
-└── README.md          # This file
+└── README.md
 ```
 
 ---
@@ -170,41 +170,21 @@ claude-from-scratch/
 |-------|----------|-------------|-----------|
 | **1. Foundations** | 1-4 | Context basics, system prompts, conversations | Interactive CLI chatbot |
 | **2. Tools & Agency** | 5-9 | Tool use, agent loop, file ops, search | Functioning coding agent |
-| **3. Context Intelligence** | 10-13 | Compression, memory, assembly, caching | Smart agent with memory |
+| **3. Context Intelligence** | 10-13 | Compression, memory, assembly, local optimization | Smart agent with memory |
 | **4. Advanced Patterns** | 14-17 | Sub-agents, planning, permissions, streaming | Professional agent |
 | **5. Production** | 18-21 | Hooks, git, MCP, full integration | Complete v1.0.0 |
 
 ---
 
-## Companion Resources
+## Notes
 
-| Resource | Description |
-|----------|-------------|
-| **Book** | *Context Engineering: Build an AI Coding Agent from Scratch* |
-| **YouTube** | "Context Engineering" video series |
-| **Notes** | Concept explainers in `/notes/` |
-| **Illustrations** | Architecture diagrams in `/illustrations/` |
-
----
-
-## Authors
-
-- **Pritam Kudale** — Creator of "Build Claude Code from Scratch" YouTube series, Founder of First Principle Labs
-- **Dr. Raj Dandekar** — AI/ML researcher, co-author of *Build a DeepSeek Model (From Scratch)*
-- **Dr. Rajat Dandekar** — AI researcher, co-author of *Build a DeepSeek Model (From Scratch)*
-- **Dr. Sreedath Panat** — AI systems researcher, co-author of *Build a DeepSeek Model (From Scratch)*
+- No paid provider API key is required.
+- No paid model API is called.
+- Ollama must be running locally before `npm start` can complete.
+- `.env` is ignored by Git and is only used for local machine settings.
 
 ---
 
 ## License
 
 MIT License. See [LICENSE](LICENSE) for details.
-
----
-
-## Contributing
-
-We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-- Report issues on [GitHub Issues](https://github.com/First-Principal-Labs/claude-code-from-scratch/issues)
-- Join the discussion on [GitHub Discussions](https://github.com/First-Principal-Labs/claude-code-from-scratch/discussions)
